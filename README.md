@@ -4,11 +4,11 @@
 
 I hate predatory games that play an ad after every level and sell you coins to keep going. So this one has none of that.
 
-You turn a cube covered in arrows and tap them off in the right order. Tap one that's blocked and you lose a star.
+You turn a cube covered in arrows and tap them off in the right order. Tap one that's blocked and it turns red, but you can keep going.
 
 - No ads
-- Nothing to buy. You earn coins by playing, and they only pay for help when you're stuck
-- No waiting for lives to come back
+- Nothing to buy. You start with 9999 coins and they never run out
+- Unlimited lives
 - No timers
 - Levels never run out
 

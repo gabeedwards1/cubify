@@ -77,8 +77,10 @@ try {
   await p.locator('#sheet-buttons button').click();
   assert.equal(await p.locator('#title').textContent(), 'Level 2');
 
-  // Test mode: mistakes never end the level and any level opens. Switched off, stars count again.
+  // Mistakes never end the level, coins from an old save are topped up, and every level can be opened.
+  // With the limit switched on, stars count again.
   const g = await open({ level: 5, best: 5, coins: 0, test: true });
+  assert.deepEqual(await saved(g).then(s => [s.coins, s.open, s.endless]), [9999, true, true]);
   const blunder = n => g.evaluate(n => {
     const { game, view } = window.slipcube;
     // Turn a blocked arrow to the front and say where to tap it.
@@ -99,7 +101,7 @@ try {
   for (let k = 0; k < 8; k++) await g.touchscreen.tap(...await blunder(0));
   await g.waitForTimeout(900);
   assert.equal(await mistakes(), 8);
-  assert(!(await g.locator('#sheet').isVisible()), 'test mode should not end the level');
+  assert(!(await g.locator('#sheet').isVisible()), 'mistakes should not end the level');
   await snap(g, '9-test');
   await g.locator('#settings').click(); await g.waitForTimeout(400);
   await g.locator('#sheet-buttons button', { hasText: 'Choose' }).click(); await g.waitForTimeout(400); await snap(g, '9-levels');
@@ -107,7 +109,7 @@ try {
   assert.equal(await g.locator('#title').textContent(), 'Level 137');
   assert.equal((await saved(g)).best, 5);
   await g.locator('#settings').click(); await g.waitForTimeout(400); await snap(g, '9-settings');
-  await g.locator('#set-test').click();
+  await g.locator('#set-endless').click();
   await g.locator('#sheet-buttons button', { hasText: 'Keep' }).click();
   for (let k = 0; k < 3; k++) await g.touchscreen.tap(...await blunder(0));
   await g.waitForTimeout(1000);
@@ -138,8 +140,17 @@ try {
   assert(Math.abs(p0.x * p1.x + p0.y * p1.y + p0.z * p1.z + p0.w * p1.w) < 0.99, 'two-finger drag should turn the cube');
   assert.equal(await left(f), count);
 
+  // Coins never go over the top, and fill up again instead of running out.
+  const c = await open({ level: 1, best: 1, coins: 9995, endless: true, hint: 0 });
+  await clearSome(c, 10); await c.waitForTimeout(2200);
+  assert.equal((await saved(c)).coins, 9999);
+  const low = await open({ level: 1, best: 1, coins: 110, endless: true, hint: 0 });
+  await low.locator('#hint').click();
+  await low.locator('#sheet-buttons button', { hasText: 'Get one' }).click();
+  assert.deepEqual(await saved(low).then(s => [s.coins, s.hint]), [9999, 1]);
+
   // Mid-level progress survives a reload.
-  const q = await open({ level: 12, best: 26, coins: 200 });
+  const q = await open({ level: 12, best: 26, coins: 9999 });
   await snap(q, '3-level12');
   const n = await left(q);
   await clearSome(q, 3);
@@ -164,7 +175,7 @@ try {
   await q.locator('#erase').click();
   assert.match(await q.locator('#sheet-head').textContent(), /Eraser/);
   await q.locator('#sheet-buttons button', { hasText: 'Get one' }).click();
-  assert.equal((await saved(q)).coins, 150);
+  assert.equal((await saved(q)).coins, 9949);
   // Wand: five arrows go by themselves.
   await q.locator('#wand').click(); await q.waitForTimeout(250); await snap(q, '7-wand'); await q.waitForTimeout(1200);
   assert.equal(await left(q), before - 6);

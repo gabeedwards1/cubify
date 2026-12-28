@@ -2,6 +2,7 @@
   "name": "cubify",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "node test/levels.test.js 0 3 & a=$!; node test/levels.test.js 1 3 & b=$!; node test/levels.test.js 2 3 && wait $a && wait $b",

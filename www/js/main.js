@@ -5,9 +5,8 @@ import { sounds, setSound, wake, buzz } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'slipcube-v1';
-// Puts a test mode switch in the settings: stars never run out and every level is open.
-// Set to false before release.
-const TESTING = true;
+// Coins start full and never go over the top. If they ever run low, they fill up again.
+const MAX_COINS = 9999, LOW_COINS = 100;
 const RESCUE = 40, PRIZE = [10, 20, 40];
 const HELP = {
   hint: { name: 'Hint', price: 30, does: 'Shows an arrow that can leave now.' },
@@ -18,15 +17,23 @@ const GRADES = ['', 'Hard', 'Super hard'];
 const TIPS = {
   1: ['Tap an arrow to slide it off', 'It leaves the way its head points. Clear them all.'],
   2: ['Swipe to turn the cube', 'Arrows hide on all six sides. Twist two fingers to tilt it, pinch to zoom.'],
-  3: ['Look before you tap', 'If something is in the way, the arrow turns red and you lose a star.'],
+  3: ['Look before you tap', 'If something is in the way, the arrow turns red and stays put.'],
   16: ['Green arrows have two heads', 'They can leave from either end.'],
   22: ['Yellow edges carry arrows over', 'Here an arrow does not fly off. It slides on to the next side.'],
   28: ['Red targets stop an arrow', 'It parks on the target. Tap it again to send it on.'],
   34: ['Blue discs turn an arrow', 'It carries on the way the white mark points.'],
 };
 
-const fresh = () => ({ level: 1, best: 1, coins: 100, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, test: false, run: null });
-const testing = () => TESTING && save.test;
+const fresh = () => ({ level: 1, best: 1, coins: MAX_COINS, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, endless: true, open: false, run: null });
+function pay(price) {
+  save.coins -= price;
+  if (save.coins < LOW_COINS) save.coins = MAX_COINS;
+}
+function earn(prize) {
+  const before = save.coins;
+  save.coins = Math.min(MAX_COINS, before + prize);
+  return save.coins - before;
+}
 let save = fresh(), game, view, level = 1, combo = 0, lastTap = 0, over = false, erasing = false, busy = false;
 
 function read() {
@@ -40,7 +47,7 @@ function store() {
 function start(n, run) {
   level = n;
   save.level = n;
-  if (!testing()) save.best = Math.max(save.best, n);
+  if (!save.open) save.best = Math.max(save.best, n);
   over = false;
   combo = 0;
   busy = false;
@@ -64,14 +71,14 @@ function start(n, run) {
   hud();
   store();
 }
-const allowed = () => (testing() ? Infinity : game.level.plan.stars + game.extra);
+const allowed = () => (save.endless ? Infinity : game.level.plan.stars + game.extra);
 
 function hud() {
   const total = game.level.plan.stars, lost = Math.max(0, game.mistakes - game.extra);
-  const shown = testing() ? 1 : total;
+  const shown = save.endless ? 1 : total;
   $('stars').innerHTML = Array.from({ length: shown }, (_, i) =>
-    `<svg viewBox="0 0 24 24" class="${testing() || i < total - lost ? '' : 'lost'}"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>`).join('') + (testing() ? '<span>∞</span>' : '');
-  $('stars').setAttribute('aria-label', testing() ? 'Unlimited stars, test mode' : `${total - lost} of ${total} stars left`);
+    `<svg viewBox="0 0 24 24" class="${save.endless || i < total - lost ? '' : 'lost'}"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>`).join('') + (save.endless ? '<span>∞</span>' : '');
+  $('stars').setAttribute('aria-label', save.endless ? 'Unlimited stars' : `${total - lost} of ${total} stars left`);
   $('left').textContent = game.left;
   $('count').setAttribute('aria-label', `${game.left} arrows left`);
   for (const k of Object.keys(HELP)) {
@@ -171,7 +178,7 @@ function use(kind) {
 function offer(kind) {
   const h = HELP[kind];
   sheet(h.name, `${h.does} You have ${save.coins} coins.`, [
-    [`Get one for ${h.price} coins`, () => { save.coins -= h.price; save[kind]++; close(); hud(); store(); }, 'go', save.coins < h.price],
+    [`Get one for ${h.price} coins`, () => { pay(h.price); save[kind]++; close(); hud(); store(); }, 'go'],
     ['Not now', close],
   ]);
 }
@@ -179,14 +186,14 @@ function offer(kind) {
 function won() {
   over = true;
   const prize = PRIZE[game.level.plan.grade];
-  save.coins += prize;
+  const earned = earn(prize);
   save.streak++;
   const gift = level % 5 ? null : ['hint', 'erase', 'wand'][(level / 5 - 1) % 3];
   if (gift) save[gift]++;
   save.level = level + 1;
-  if (!testing() || level === save.best) save.best = Math.max(save.best, level + 1);
+  if (!save.open || level === save.best) save.best = Math.max(save.best, level + 1);
   setTimeout(() => { sounds.win(); confetti(); view.leave(() => {
-    sheet(game.mistakes ? 'Cleared' : 'Cleared, no mistakes', `${prize} coins earned${gift ? `, plus a free ${HELP[gift].name.toLowerCase()}` : ''}. ${save.streak} in a row.`,
+    sheet(game.mistakes ? 'Cleared' : 'Cleared, no mistakes', `${earned ? `${earned} coins earned. ` : ''}${gift ? `You got a free ${HELP[gift].name.toLowerCase()}. ` : ''}${save.streak} in a row.`,
       [['Next level', () => start(level + 1), 'go']]);
     hud();
     setTimeout(() => levelFor(level + 1), 350); // have it ready before it is asked for
@@ -196,7 +203,7 @@ function fail() { save.streak = 0; start(level); }
 function showLost() {
   store();
   sheet('Out of stars', 'Start this level again, or buy one more star and carry on from here.', [
-    [`One more star, ${RESCUE} coins`, () => { save.coins -= RESCUE; game.extra++; over = false; close(); hud(); store(); }, 'go', save.coins < RESCUE],
+    [`One more star, ${RESCUE} coins`, () => { pay(RESCUE); game.extra++; over = false; close(); hud(); store(); }, 'go'],
     ['Start again', fail],
   ]);
 }
@@ -228,7 +235,7 @@ function showLevels() {
   if (over) return;
   const grid = document.createElement('div');
   grid.className = 'levels';
-  const all = testing(), count = all ? 200 : Math.ceil((save.best + 5) / 5) * 5;
+  const all = save.open, count = all ? 200 : Math.ceil((save.best + 5) / 5) * 5;
   for (let n = 1; n <= count; n++) {
     const b = document.createElement('button');
     b.textContent = n;
@@ -261,7 +268,7 @@ function showSettings() {
   if (over) return;
   const list = document.createElement('div');
   list.className = 'switches';
-  for (const [key, label] of [['sound', 'Sound'], ['haptics', 'Vibration'], ['ghost', 'See-through cube'], ...(TESTING ? [['test', 'Test mode']] : [])]) {
+  for (const [key, label] of [['sound', 'Sound'], ['haptics', 'Vibration'], ['ghost', 'See-through cube'], ['endless', 'Unlimited stars'], ['open', 'Open every level']]) {
     const row = document.createElement('label'), box = document.createElement('input');
     row.append(label, box);
     box.type = 'checkbox';
@@ -270,8 +277,8 @@ function showSettings() {
     box.checked = save[key];
     box.onchange = () => {
       save[key] = box.checked;
-      // Leaving test mode with every star already spent still leaves one to play with.
-      if (key === 'test') game.extra = Math.max(game.extra, game.mistakes - game.level.plan.stars + 1);
+      // Turning the limit on with every star already spent still leaves one to play with.
+      if (key === 'endless') game.extra = Math.max(game.extra, game.mistakes - game.level.plan.stars + 1);
       settings();
       hud();
       store();
@@ -370,7 +377,13 @@ function controls(canvas) {
 }
 
 function boot() {
-  save = { ...fresh(), ...read() };
+  const old = read();
+  save = { ...fresh(), ...old };
+  if (old && old.endless === undefined) { // saved before coins were topped up
+    save.coins = MAX_COINS;
+    save.open = !!old.test;
+    delete save.test;
+  }
   try { view = new View($('board')); } catch {
     $('tip').hidden = false;
     $('tip-head').textContent = 'This device can’t draw the cube';

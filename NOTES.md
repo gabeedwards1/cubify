@@ -24,6 +24,8 @@ Run `npm run sync` after any change in `www/`. To install on your own phone, cha
 - `node test/pick-seeds.js` picks new seeds after a change to the level maker
 - `node test/make-icon.js` redraws the app icon
 
-## Before a release
+## Settings worth knowing
 
-Settings has a Test mode switch: unlimited stars and every level open. Set `TESTING` to `false` at the top of `www/js/main.js` to remove it.
+- Unlimited stars is on by default. Turn it off for a limit on wrong taps: 5, 4 or 3 stars per level
+- Open every level lets you jump to any level
+- Coins start at 9999 and never go above it. If they drop under 100 they fill up again
