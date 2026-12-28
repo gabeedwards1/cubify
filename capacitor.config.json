@@ -1,0 +1,7 @@
+{
+  "appId": "com.gabeedwards.slipcube",
+  "appName": "Slipcube",
+  "webDir": "www",
+  "backgroundColor": "#c3d8fc",
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

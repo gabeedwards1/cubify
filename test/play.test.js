@@ -1,0 +1,195 @@
+// Plays the real game in a phone-sized browser window with real touches.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright-core';
+const shots = process.argv[2];
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const server = createServer(async (q, r) => {
+  try {
+    const p = q.url === '/' ? '/index.html' : q.url;
+    const body = await readFile(new URL('../www' + p, import.meta.url));
+    r.setHeader('content-type', types[p.split('.').pop()] ?? 'text/plain'); r.end(body);
+  } catch { r.statusCode = 404; r.end(); }
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const errors = [];
+const open = async (save, extra = {}) => {
+  const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1.5, ...extra });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && !m.text().includes('favicon') && !m.text().includes('404') && errors.push(m.text()));
+  if (save) await page.addInitScript(s => { if (!localStorage.getItem('slipcube-v1')) localStorage.setItem('slipcube-v1', s); }, JSON.stringify(save));
+  await page.goto(url);
+  await page.waitForTimeout(1300);
+  return page;
+};
+const left = p => p.locator('#left').textContent().then(parseFloat);
+const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('slipcube-v1')));
+// Turns the cube to a safe arrow and gives a screen point that really hits it.
+const aim = p => p.evaluate(() => {
+  const { game, view } = window.slipcube, id = game.hint();
+  view.point(id);
+  for (const j of [...view.jobs]) j.finish();
+  view.scene.updateMatrixWorld();
+  const r = view.canvas.getBoundingClientRect(), { cells } = game.level.board;
+  for (const l of game.arrows[id].links) {
+    const { p, n } = cells[l.cell], q = [...p];
+    q[n >> 1] += n & 1 ? -0.5 : 0.5;
+    const v = view.root.position.clone().set(...q);
+    view.root.localToWorld(v).project(view.camera);
+    const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height;
+    if (view.pick(x, y)?.id === id) return [x, y];
+  }
+  return null;
+});
+const clearSome = async (p, count) => {
+  for (let i = 0; i < count && (await left(p)) > 0; i++) {
+    const at = await aim(p);
+    assert(at, 'arrow cannot be reached by touch');
+    await p.touchscreen.tap(...at);
+  }
+};
+const snap = (p, n) => shots && p.screenshot({ path: `${shots}/${n}.png` });
+try {
+  // Level 1: tap across the cube until it is clear, turning it with swipes.
+  const p = await open();
+  await snap(p, '1-first');
+  let done = false;
+  for (let turn = 0; turn < 12 && !done; turn++) {
+    for (let y = 300; y <= 580 && !done; y += 40) for (let x = 80; x <= 320; x += 40) {
+      if (await p.locator('#sheet').isVisible()) {
+        const go = p.locator('#sheet-buttons button', { hasText: /Next|Start again/ });
+        if ((await go.textContent()).includes('Next')) { done = true; break; }
+        await go.click();
+      }
+      await p.touchscreen.tap(x, y);
+    }
+    if (done) break;
+    await p.mouse.move(100, 430); await p.mouse.down(); await p.mouse.move(270, 440, { steps: 6 });
+    await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(150);
+  }
+  await p.waitForTimeout(1800);
+  assert.match(await p.locator('#sheet-head').textContent(), /Cleared/);
+  await snap(p, '2-won');
+  await p.locator('#sheet-buttons button').click();
+  assert.equal(await p.locator('#title').textContent(), 'Level 2');
+
+  // Test mode: mistakes never end the level and any level opens. Switched off, stars count again.
+  const g = await open({ level: 5, best: 5, coins: 0, test: true });
+  const blunder = n => g.evaluate(n => {
+    const { game, view } = window.slipcube;
+    // Turn a blocked arrow to the front and say where to tap it.
+    const a = game.arrows.filter(a => !a.gone && !a.red && game.options(a).every(w => w.end === 'blocked'))[n];
+    view.point(a.id);
+    for (const j of [...view.jobs]) j.finish();
+    view.scene.updateMatrixWorld();
+    const r = view.canvas.getBoundingClientRect(), { cells } = game.level.board;
+    for (const l of a.links) {
+      const { p, n } = cells[l.cell], q = [...p];
+      q[n >> 1] += n & 1 ? -0.5 : 0.5;
+      const v = view.root.localToWorld(view.root.position.clone().set(...q)).project(view.camera);
+      const at = [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height];
+      if (view.pick(...at)?.id === a.id) return at;
+    }
+  }, n);
+  const mistakes = () => g.evaluate(() => window.slipcube.game.mistakes);
+  for (let k = 0; k < 8; k++) await g.touchscreen.tap(...await blunder(0));
+  await g.waitForTimeout(900);
+  assert.equal(await mistakes(), 8);
+  assert(!(await g.locator('#sheet').isVisible()), 'test mode should not end the level');
+  await snap(g, '9-test');
+  await g.locator('#settings').click(); await g.waitForTimeout(400);
+  await g.locator('#sheet-buttons button', { hasText: 'Choose' }).click(); await g.waitForTimeout(400); await snap(g, '9-levels');
+  await g.locator('#jump').fill('137'); await g.locator('.jump button').click(); await g.waitForTimeout(1200);
+  assert.equal(await g.locator('#title').textContent(), 'Level 137');
+  assert.equal((await saved(g)).best, 5);
+  await g.locator('#settings').click(); await g.waitForTimeout(400); await snap(g, '9-settings');
+  await g.locator('#set-test').click();
+  await g.locator('#sheet-buttons button', { hasText: 'Keep' }).click();
+  for (let k = 0; k < 3; k++) await g.touchscreen.tap(...await blunder(0));
+  await g.waitForTimeout(1000);
+  assert.equal(await g.locator('#sheet-head').textContent(), 'Out of stars');
+
+  // Two fingers: twisting rolls the cube with the fingers, dragging turns it, and neither taps an arrow.
+  const f = await open({ level: 12, best: 26 });
+  const touch = await f.context().newCDPSession(f);
+  const send = (type, ...pts) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const pose = () => f.evaluate(() => { const { view } = window.slipcube, q = view.pivot.quaternion; return { x: q.x, y: q.y, z: q.z, w: q.w, zoom: view.zoom }; });
+  // Screen direction of the cube's own up edge, in degrees clockwise.
+  const lean = () => f.evaluate(() => { const { view } = window.slipcube, u = view.camera.position.clone().set(0, 1, 0).applyQuaternion(view.pivot.quaternion); return Math.atan2(u.x, u.y) * 180 / Math.PI; });
+  const count = await left(f), upright = await lean(), at = a => [[196 - 80 * Math.cos(a), 430 - 80 * Math.sin(a)], [196 + 80 * Math.cos(a), 430 + 80 * Math.sin(a)]];
+  await send('touchStart', at(0)[0]); await send('touchStart', ...at(0));
+  for (let k = 1; k <= 10; k++) await send('touchMove', ...at(k * Math.PI / 60)); // 30 degrees clockwise
+  await send('touchEnd');
+  await f.waitForTimeout(200);
+  const rolled = await lean() - upright;
+  assert(Math.abs(rolled - 30) < 3, `twisted 30 degrees, cube rolled ${rolled}`);
+  assert(Math.abs((await pose()).zoom - 1) < 0.02, 'twisting should not zoom');
+  await snap(f, '8-twist');
+  const p0 = await pose();
+  await send('touchStart', [120, 430]); await send('touchStart', [120, 430], [270, 430]);
+  for (let k = 1; k <= 10; k++) await send('touchMove', [120, 430 + k * 6], [270, 430 + k * 6]);
+  await send('touchEnd');
+  await f.waitForTimeout(200);
+  const p1 = await pose();
+  assert(Math.abs(p0.x * p1.x + p0.y * p1.y + p0.z * p1.z + p0.w * p1.w) < 0.99, 'two-finger drag should turn the cube');
+  assert.equal(await left(f), count);
+
+  // Mid-level progress survives a reload.
+  const q = await open({ level: 12, best: 26, coins: 200 });
+  await snap(q, '3-level12');
+  const n = await left(q);
+  await clearSome(q, 3);
+  const now = await left(q);
+  assert(now < n, 'no arrow left the cube');
+  await q.waitForTimeout(700);
+  await q.reload(); await q.waitForTimeout(900);
+  assert.equal(await left(q), now);
+  await q.locator('#hint').click();
+  assert.equal((await saved(q)).hint, 2);
+  await q.waitForTimeout(700);
+  await snap(q, '4-hint');
+  await q.locator('#settings').click(); await q.waitForTimeout(400); await snap(q, '6-settings');
+  await q.locator('#sheet-buttons button', { hasText: 'Choose' }).click(); await q.waitForTimeout(400); await snap(q, '5-levels');
+  await q.locator('#sheet-buttons button').click();
+  // Eraser: arm it, tap an arrow, one fewer is left. Then it is used up and offers a new one.
+  const before = await left(q);
+  await q.locator('#erase').click();
+  await clearSome(q, 1);
+  assert.equal(await left(q), before - 1);
+  assert.equal((await saved(q)).erase, 0);
+  await q.locator('#erase').click();
+  assert.match(await q.locator('#sheet-head').textContent(), /Eraser/);
+  await q.locator('#sheet-buttons button', { hasText: 'Get one' }).click();
+  assert.equal((await saved(q)).coins, 150);
+  // Wand: five arrows go by themselves.
+  await q.locator('#wand').click(); await q.waitForTimeout(250); await snap(q, '7-wand'); await q.waitForTimeout(1200);
+  assert.equal(await left(q), before - 6);
+
+  for (const [i, extra] of [[14], [34], [25], [90], [22], [13, { viewport: { width: 320, height: 568 } }]]) {
+    const r = await open({ level: i, best: 95, coins: 100 }, extra);
+    await snap(r, `level${i}`);
+    if (i === 90) {
+      // Big boards: a move must stay quick to compute.
+      await clearSome(r, 8);
+      const ms = await r.evaluate(() => { const { game } = window.slipcube, t = performance.now(); for (let k = 0; k < 10; k++) { game.stuck(); game.hint(); } return (performance.now() - t) / 10; });
+      assert(ms < 20, `slow move: ${ms} ms`);
+      await r.waitForTimeout(300);
+      await snap(r, 'level90-mid');
+    }
+    if (i === 34 || i === 22) {
+      // Clear the whole level by touch, markers, dots and all.
+      await clearSome(r, 6);
+      await r.waitForTimeout(80);
+      await snap(r, `level${i}-mid`);
+      await clearSome(r, 200);
+      await r.waitForTimeout(2200);
+      assert.equal(await r.locator('#sheet-head').textContent(), 'Cleared, no mistakes');
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log('Played through at iPhone size with no page errors.');
+} finally { await browser.close(); server.close(); }
