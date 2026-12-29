@@ -42,7 +42,7 @@ function read() {
 // Every half-played level is kept, not only the last one: its moves and how the cube was held.
 // The mark says which board the moves belong to, so they are never replayed on a different one.
 function store() {
-  if (game && !over && game.log.length) save.runs[level] = { mark: boardMark(game.level), log: game.log, extra: game.extra, pose: view.pose() };
+  if (game && !over && (game.log.length || view.hinted !== null)) save.runs[level] = { mark: boardMark(game.level), log: game.log, extra: game.extra, pose: view.pose(), hinted: view.hinted };
   else if (game) delete save.runs[level];
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode: progress lasts for this visit */ }
 }
@@ -69,6 +69,8 @@ function start(n, again = false) {
     if (!game.left || game.stuck()) return start(n, true);
   }
   view.load(game, pose);
+  const lit = game.arrows[pose ? run.hinted : -1];
+  if (lit && !lit.gone) view.glow(lit.id);
   const p = game.level.plan, tip = TIPS[n];
   $('title').textContent = `Level ${n}`;
   $('grade').textContent = GRADES[p.grade];
@@ -129,6 +131,9 @@ function tap(x, y) {
 }
 function settle(freed) {
   for (const a of freed) view.paint(a);
+  // An arrow parked in the way can spoil a hint.
+  const lit = game.arrows[view.hinted];
+  if (lit && game.options(lit).every(w => w.end === 'blocked')) view.glow(null);
   buzz('good', save.haptics);
   hud();
   if (!game.left) won();
@@ -158,6 +163,7 @@ function use(kind) {
   if (!save[kind]) return offer(kind);
   if (kind === 'erase') { arm(true); return toast('Tap the arrow to remove'); }
   if (kind === 'hint') {
+    if (view.hinted !== null) return view.point(view.hinted); // still waiting to be tapped, so show it again for free
     const id = game.hint();
     if (id === null) return toast('No way to finish from here. Use the eraser or start again.');
     save.hint--;

@@ -6,6 +6,7 @@ const COLORS = {
   ink: 0x101114, both: 0x0f9d58, red: 0xe5203a, blue: 0x2470f0, ghost: 0xffffff,
   glass: 0xffffff, edge: 0xb9c0dc, slide: 0xffc21a, dot: 0xe5203a, turn: 0x2470f0,
 };
+const LIGHT = new THREE.Color(0x8fc0ff); // the hint pulse swings between blue and this
 const ease = t => 1 - (1 - t) ** 3;
 // Drawn in this order: ghosts of the far side, glass, then the arrows facing you.
 const GHOST = 1, GLASS = 2, INK = 3, FLYING = 4;
@@ -37,6 +38,7 @@ export class View {
     this.jobs = new Set();
     this.dirty = true;
     this.ghost = true;
+    this.hinted = null;
     this.last = performance.now();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
@@ -75,6 +77,7 @@ export class View {
   }
   load(game, pose) {
     this.jobs.clear();
+    this.hinted = null;
     this.pivot.clear();
     this.game = game;
     const { board } = game.level;
@@ -211,6 +214,7 @@ export class View {
   // Acts out a result from Game.tap.
   play(move) {
     const { arrow, links, path, end } = move, mesh = this.meshes[arrow.id];
+    if (this.hinted === arrow.id) this.glow(null);
     mesh.userData.job?.finish();
     const board = this.game.level.board, route = new Route(board, [...links, ...path]);
     const [tail, tip] = ends(links, arrow.both), size = Math.max(7, this.radius * 1.15);
@@ -244,6 +248,7 @@ export class View {
   // The eraser: the arrow fades where it lies.
   wipe(arrow) {
     const mesh = this.meshes[arrow.id];
+    if (this.hinted === arrow.id) this.glow(null);
     mesh.userData.job?.finish();
     this.tint(mesh, COLORS.blue);
     mesh.userData.ghost.visible = false;
@@ -265,7 +270,7 @@ export class View {
       this.pivot.scale.setScalar(Math.max(0.001, t < 0.3 ? 1 + t * 0.4 : 1.12 * (1 - ((t - 0.3) / 0.7) ** 2)));
     }, done);
   }
-  // Brings an arrow round to the front and pulses it blue.
+  // Brings an arrow round to the front and starts it pulsing blue.
   point(id) {
     const a = this.game.arrows[id], cells = this.game.level.board.cells;
     const head = cells[a.links[a.links.length - 1].cell];
@@ -300,12 +305,13 @@ export class View {
     const to = from.clone().premultiply(new THREE.Quaternion().setFromUnitVectors(now, goal));
     this.spin.set(0, 0);
     this.turning = this.animate(0.5, t => this.pivot.quaternion.slerpQuaternions(from, to, ease(t)));
-    const c = this.meshes[id].material.uniforms.color.value, base = new THREE.Color(this.colorOf(a)), blue = new THREE.Color(COLORS.blue);
-    this.pulse?.finish();
-    this.pulse = this.animate(4, t => {
-      if (a.gone || a.red) return;
-      c.copy(base).lerp(blue, t === 1 ? 0 : 0.6 + 0.4 * Math.cos(t * Math.PI * 10));
-    });
+    this.glow(id);
+  }
+  // Keeps one arrow pulsing blue until it is tapped, or until told to stop with null.
+  glow(id) {
+    if (this.hinted !== null && this.hinted !== id) this.paint(this.game.arrows[this.hinted]);
+    this.hinted = id;
+    this.beat = 0;
   }
 
   rotate(dx, dy) {
@@ -350,6 +356,11 @@ export class View {
 
   tick(dt) {
     for (const job of [...this.jobs]) { job(dt); this.dirty = true; }
+    if (this.hinted !== null) { // always blue, swinging between deep and light
+      this.beat += dt;
+      this.tint(this.meshes[this.hinted], COLORS.blue);
+      this.meshes[this.hinted].material.uniforms.color.value.lerp(LIGHT, 0.5 - 0.5 * Math.cos(this.beat * 7));
+    }
     if (!this.held && this.spin.lengthSq() > 1) {
       this.rotate(this.spin.x * dt, this.spin.y * dt);
       this.spin.multiplyScalar(Math.exp(-4.5 * dt));

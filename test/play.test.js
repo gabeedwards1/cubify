@@ -213,6 +213,45 @@ try {
   assert.equal((await saved(q)).hint, 2);
   await q.waitForTimeout(700);
   await snap(q, '4-hint');
+  // The hinted arrow stays blue until it is tapped: through other moves, a reload and a long wait.
+  const lit = () => q.evaluate(() => {
+    const { view } = window.slipcube, id = view.hinted;
+    if (id === null) return null;
+    const { r, b } = view.meshes[id].material.uniforms.color.value;
+    return { id, blue: b > 0.7 && b > r * 1.5 };
+  });
+  const shown = await lit();
+  assert(shown.blue);
+  await q.locator('#hint').click();
+  assert.equal((await saved(q)).hint, 2, 'showing the same hint again is free');
+  await q.waitForTimeout(5000);
+  assert.deepEqual(await lit(), shown);
+  // Tap a blocked arrow: the hint carries on.
+  const wrong = await q.evaluate(() => { const { game } = window.slipcube; return game.arrows.find(a => !a.gone && !a.red && game.options(a).every(w => w.end === 'blocked')).id; });
+  const touchArrow = async id => q.touchscreen.tap(...await q.evaluate(id => {
+    const { game, view } = window.slipcube, keep = view.hinted;
+    view.point(id);
+    view.glow(keep);
+    for (const j of [...view.jobs]) j.finish();
+    view.scene.updateMatrixWorld();
+    const r = view.canvas.getBoundingClientRect(), { cells } = game.level.board;
+    for (const l of game.arrows[id].links) {
+      const { p, n } = cells[l.cell], s = [...p];
+      s[n >> 1] += n & 1 ? -0.5 : 0.5;
+      const v = view.root.localToWorld(view.root.position.clone().set(...s)).project(view.camera);
+      const at = [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height];
+      if (view.pick(...at)?.id === id) return at;
+    }
+  }, id));
+  await touchArrow(wrong);
+  await q.waitForTimeout(700);
+  assert.deepEqual(await lit(), shown);
+  await q.reload(); await q.waitForTimeout(900);
+  assert.deepEqual(await lit(), shown, 'the hint should survive closing the game');
+  const had = await left(q);
+  await touchArrow(shown.id);
+  assert.equal(await lit(), null);
+  assert.equal(await left(q), had - 1);
   await q.locator('#settings').click(); await q.waitForTimeout(400); await snap(q, '6-settings');
   await q.locator('#sheet-buttons button', { hasText: 'Choose' }).click(); await q.waitForTimeout(400); await snap(q, '5-levels');
   assert.equal(await q.locator('.levels .done').count(), 25); // an older save: all levels before the furthest one
