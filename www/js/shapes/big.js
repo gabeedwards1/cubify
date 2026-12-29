@@ -11,7 +11,7 @@ export const BIG = { ...things, ...buildings, ...forms };
 const lists = [things, buildings, forms].map(Object.keys), names = [];
 for (let i = 0; i < 17; i++) for (const l of lists) if (l[i]) names.push(l[i]);
 const HARD = ['trophy', 'crown', 'pinwheel', 'robot', 'links', 'aqueduct', 'house', 'boat', 'glyph', 'pagoda'];
-const SUPER = ['mushroom', 'knot', 'chair', 'temple', 'jack', 'dog', 'checker', 'oilrig', 'castle', 'tunnels', 'fortress'];
+const SUPER = ['mushroom', 'heart', 'chair', 'temple', 'jack', 'dog', 'checker', 'oilrig', 'castle', 'tunnels', 'fortress'];
 
 export function big(n) {
   const at = n - FIRST;

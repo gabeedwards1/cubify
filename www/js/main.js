@@ -13,6 +13,7 @@ const HELP = {
   erase: { name: 'Eraser', price: 50, does: 'Removes any arrow you tap, even a blocked one.' },
   wand: { name: 'Wand', price: 80, does: 'Clears five arrows that are free to go.' },
 };
+const HOLD = 250; // how long a finger rests before the preview starts, in thousandths of a second
 const GRADES = ['', 'Hard', 'Super hard'];
 const TIPS = {
   1: ['Tap an arrow to slide it off', 'It leaves the way its head points. Clear them all.'],
@@ -24,7 +25,7 @@ const TIPS = {
   34: ['Blue discs turn an arrow', 'It carries on the way the white mark points.'],
 };
 
-const fresh = () => ({ level: 1, best: 1, coins: MAX_COINS, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, endless: true, open: false, done: [], runs: {} });
+const fresh = () => ({ level: 1, best: 1, coins: MAX_COINS, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, endless: true, open: false, preview: true, done: [], runs: {} });
 function pay(price) {
   save.coins -= price;
   if (save.coins < LOW_COINS) save.coins = MAX_COINS;
@@ -100,10 +101,9 @@ function hud() {
   }
 }
 
-function tap(x, y) {
-  if (over || busy || !$('sheet').hidden) return;
-  const hit = view.pick(x, y);
-  if (!hit) return;
+const ready = () => !over && !busy && $('sheet').hidden;
+function tap(hit) {
+  if (!ready() || !hit) return;
   if (erasing) return wipe(hit.id);
   const move = game.tap(hit.id, hit.tail);
   if (!move) return;
@@ -290,7 +290,7 @@ function showSettings() {
   if (over) return;
   const list = document.createElement('div');
   list.className = 'switches';
-  for (const [key, label] of [['sound', 'Sound'], ['haptics', 'Vibration'], ['ghost', 'See-through cube'], ['endless', 'Unlimited stars'], ['open', 'Open every level']]) {
+  for (const [key, label] of [['sound', 'Sound'], ['haptics', 'Vibration'], ['ghost', 'See-through cube'], ['endless', 'Unlimited stars'], ['preview', 'Hold to preview'], ['open', 'Open every level']]) {
     const row = document.createElement('label'), box = document.createElement('input');
     row.append(label, box);
     box.type = 'checkbox';
@@ -340,6 +340,19 @@ function confetti() {
 function controls(canvas) {
   const fingers = new Map();
   let moved = 0, multi = false, t0 = 0, prev = 0, pair = null;
+  // Hold to preview: resting a finger on an arrow lights it up. Sliding moves on to other arrows, lifting plays it.
+  let resting = 0, holding = false, lit = null;
+  const light = hit => {
+    if (hit?.id !== lit?.id) view.preview(hit ? hit.id : null);
+    lit = hit;
+  };
+  const endHold = () => {
+    clearTimeout(resting);
+    const hit = lit;
+    if (holding) light(null);
+    holding = false;
+    return hit;
+  };
   // Two fingers as one grip: where its middle is, how wide it is and which way it leans.
   const grip = () => {
     const [a, b] = [...fingers.values()];
@@ -350,6 +363,11 @@ function controls(canvas) {
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 1) { moved = 0; multi = false; t0 = prev = e.timeStamp; }
+    endHold();
+    if (save.preview && fingers.size === 1) resting = setTimeout(() => {
+      const f = fingers.get(e.pointerId), hit = f && moved < 9 && ready() ? view.pick(f.x, f.y) : null;
+      if (hit) { holding = true; light(hit); }
+    }, HOLD);
     if (fingers.size === 2) { multi = true; pair = grip(); $('tip').classList.add('seen'); }
     view.held = true;
     view.spin.set(0, 0);
@@ -370,10 +388,11 @@ function controls(canvas) {
       return;
     }
     if (fingers.size > 2) return;
+    if (holding) return light(ready() ? view.pick(f.x, f.y) : null);
     const before = moved;
     moved += Math.hypot(dx, dy);
     if (moved < 9 && !multi) return;
-    if (before < 9) $('tip').classList.add('seen');
+    if (before < 9) { clearTimeout(resting); $('tip').classList.add('seen'); }
     view.rotate(dx, dy);
     const dt = Math.max(8, e.timeStamp - prev) / 1000;
     prev = e.timeStamp;
@@ -384,8 +403,10 @@ function controls(canvas) {
     if (fingers.size === 2) pair = grip();
     if (fingers.size) { prev = e.timeStamp; return; }
     view.held = false;
+    const held = holding, hit = endHold();
+    if (held) return e.type === 'pointerup' ? tap(hit) : undefined;
     if (e.timeStamp - prev > 70) view.spin.set(0, 0);
-    if (e.type === 'pointerup' && !multi && moved < 9 && e.timeStamp - t0 < 600) tap(e.clientX, e.clientY);
+    if (e.type === 'pointerup' && !multi && moved < 9 && e.timeStamp - t0 < 600) tap(view.pick(e.clientX, e.clientY));
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);

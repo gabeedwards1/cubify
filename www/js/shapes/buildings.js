@@ -39,8 +39,8 @@ export default {
   },
   // Wide roofs stacked on narrow floors.
   pagoda: s => {
-    const w = [[19, 15, 11], [19, 17, 13, 11], [23, 19, 15, 11], [23, 19, 17, 13, 9]][s], f = [5, 4, 4, 4][s];
-    return build(times(w.length, i => [...box(w[i] - 6, f, w[i] - 6, 0, i * (f + 3)), ...box(w[i], 3, w[i], 0, i * (f + 3) + f)]), box(3, 5, 3, 0, w.length * (f + 3)));
+    const w = [[19, 15], [17, 15, 13], [19, 17, 15], [21, 19, 17]][s], f = [8, 7, 8, 8][s], p = [5, 4, 5, 5][s];
+    return build(times(w.length, i => [...box(w[i] - 6, f, w[i] - 6, 0, i * (f + p)), ...box(w[i], p, w[i], 0, i * (f + p) + f)]), s % 2 ? [] : box(5, 5, 5, 0, w.length * (f + p)));
   },
   // Towers of many heights with streets between them.
   skyline: s => {
@@ -72,10 +72,10 @@ export default {
     return build(box(w, h, d), gable(w + 6, d + 4, 0, h, 0), box(5, h + 13, 5, w / 2 - 0.5, 0, -3),
       s % 2 ? [...box(11, h - 1, 9, -w / 2 - 4.5), ...box(13, 3, 13, -w / 2 - 5.5, h - 1)] : box(9, 3, 5, 0, 0, d / 2 + 2.5), cut(box(5, 6, 3, 0, s % 2 ? 0 : 3, d / 2 - 1.5)));
   },
-  // A Japanese gate: two posts, small helper posts and a roof beam with raised ends.
+  // A Japanese gate: two thick posts, a crossbar and a roof beam with raised ends.
   torii: s => {
-    const x = [8, 9, 10, 12][s], h = [14, 19, 20, 24][s], l = 2 * x + 17, d = [7, 7, 9, 9][s];
-    return build(pair(box(5, h, 5, x)), four(box(3, 10, 3, x, 0, 8)), pair(box(3, 3, 17, x, 6)), box(2 * x + 11, 3, 3, 0, h - 7), box(l - 6, 3, 5, 0, h), box(l, 3, d, 0, h + 3), pair(box(6, 3, d, l / 2 - 3, h + 6)));
+    const x = [9, 10, 12, 13][s], h = [17, 21, 22, 26][s], t = [7, 7, 9, 9][s], l = 2 * x + 15;
+    return build(pair(box(t, h, t, x)), box(2 * x, 4, 5, 0, h - 10), box(l, 5, t + 2, 0, h), pair(box(6, 4, t + 2, l / 2 - 3, h + 5)));
   },
   // Thick walls around an open yard, with corner towers and a gate.
   fortress: s => {
@@ -99,10 +99,9 @@ export default {
     return build(times(n, i => [...box(w - 6 * i, h, w - 6 * i, 0, h * i), ...box(q, h, w - 6 * i + 6, 0, h * i), ...box(w - 6 * i + 6, h, q, 0, h * i)]),
       box(w - 6 * n + 2, 5, w - 6 * n + 2, 0, h * n), box(w - 6 * n + 4, 3, w - 6 * n + 4, 0, h * n + 5));
   },
-  // A deck on four legs in the sea, with a drill tower, a crane and a cabin or landing pad.
+  // A deck on four legs in the sea, with a stepped drill tower and a cabin or landing pad.
   oilrig: s => {
-    const w = [19, 21, 23, 25][s], h = [7, 9, 11, 13][s], o = w / 2 - 3.5, y = h + 3, c = w / 2 - 2.5, m = 6 - w / 2;
-    return build(four(box(5, h, 5, o, 0, o)), box(3, h, 3), box(w, 3, w, 0, h), box(11, 5, 11, m, y, m), box(7, 6, 7, m, y + 5, m), box(3, 7, 3, m, y + 11, m),
-      box(3, 8, 3, c, y, c), box(13, 3, 3, c + 2, y + 8, c), s % 2 ? box(9, 3, 9, -c, y, c) : box(7, 4, 5, -c + 1, y, c));
+    const w = [19, 21, 25, 27][s], h = [7, 9, 11, 13][s], o = w / 2 - 3.5, y = h + 4, m = 5.5 - w / 2;
+    return build(four(box(7, h, 7, o, 0, o)), box(w, 4, w, 0, h), box(11, 6, 11, m, y, m), box(7, 9, 7, m, y + 6, m), s % 2 ? box(9, 4, 9, w / 2 - 4.5, y, w / 2 - 4.5) : box(7, 6, 7, o, y, o));
   },
 };

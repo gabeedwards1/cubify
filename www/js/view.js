@@ -270,6 +270,14 @@ export class View {
       this.pivot.scale.setScalar(Math.max(0.001, t < 0.3 ? 1 + t * 0.4 : 1.12 * (1 - ((t - 0.3) / 0.7) ** 2)));
     }, done);
   }
+  // While a finger rests on the cube: the arrow it would play is blue and the rest step back. null ends it.
+  preview(id) {
+    for (const a of this.game.arrows) if (!a.gone) {
+      this.paint(a);
+      this.meshes[a.id].material.uniforms.alpha.value = id === null || id === a.id ? 1 : 0.22;
+    }
+    if (id !== null) this.tint(this.meshes[id], COLORS.blue);
+  }
   // Brings an arrow round to the front and starts it pulsing blue.
   point(id) {
     const a = this.game.arrows[id], cells = this.game.level.board.cells;

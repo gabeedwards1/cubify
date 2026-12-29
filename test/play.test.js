@@ -120,6 +120,29 @@ try {
   await g.waitForTimeout(1000);
   assert.equal(await g.locator('#sheet-head').textContent(), 'Out of stars');
 
+  // Hold to preview: a resting finger lights an arrow without playing it, sliding off cancels, lifting plays.
+  const h = await open({ level: 12, best: 26 });
+  const hold = await h.context().newCDPSession(h);
+  const finger = (type, at) => hold.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 0 }] : [] });
+  const faint = () => h.evaluate(() => { const { game, view } = window.slipcube; return game.arrows.filter(a => !a.gone && view.meshes[a.id].material.uniforms.alpha.value < 1).length; });
+  const all = await left(h), target = await aim(h);
+  await finger('touchStart', target); await h.waitForTimeout(400);
+  assert.equal(await faint(), all - 1);
+  await snap(h, '10-preview');
+  await finger('touchMove', [5, 120]); await finger('touchEnd'); await h.waitForTimeout(100);
+  assert.deepEqual([await faint(), await left(h)], [0, all]);
+  await finger('touchStart', target); await h.waitForTimeout(700); await finger('touchEnd'); await h.waitForTimeout(100);
+  assert.deepEqual([await faint(), await left(h)], [0, all - 1]);
+  // Switched off, a resting finger does nothing.
+  await h.locator('#settings').click(); await h.waitForTimeout(300); await snap(h, '10-settings');
+  await h.locator('#set-preview').click();
+  await h.locator('#sheet-buttons button', { hasText: 'Keep' }).click();
+  const next = await aim(h);
+  await finger('touchStart', next); await h.waitForTimeout(400);
+  assert.equal(await faint(), 0);
+  await finger('touchEnd');
+  assert.equal((await saved(h)).preview, false);
+
   // Two fingers: twisting rolls the cube with the fingers, dragging turns it, and neither taps an arrow.
   const f = await open({ level: 12, best: 26 });
   const touch = await f.context().newCDPSession(f);

@@ -29,5 +29,6 @@ Run `npm run sync` after any change in `www/`. To install on your own phone, cha
 ## Settings worth knowing
 
 - Unlimited stars is on by default. Turn it off for a limit on wrong taps: 5, 4 or 3 stars per level
+- Hold to preview is on by default: rest a finger on an arrow to light it up, slide to another, lift to play it
 - Open every level lets you jump to any level
 - Coins start at 9999 and never go above it. If they drop under 100 they fill up again

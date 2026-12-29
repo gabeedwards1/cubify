@@ -24,7 +24,7 @@ export default {
     ...(s % 2 ? [...both(7, 11, 13, 18, -3, 3), ...both(11, 15, 13, 25, -3, 3), [-2, 2, 30, 35, -2, 2]] : [...both(7, 11, 7, 18, -3, 3), ...both(6, 9, 23, 27, -2, 2)]),
   ], [[-4, 4, 24, 27, 2, 5]]),
   // A dog with a snout and a tail in the air. Size 1 is a long low one with drooping ears.
-  dog: s => { const l = [12, 17, 12, 17][s], h = [8, 5, 8, 5][s]; return side([0.92, 0.98, 1.1, 1.22][s], [
+  dog: s => { const l = [12, 17, 12, 12][s], h = [8, 5, 8, 7][s]; return side([0.92, 0.98, 1.1, 1.24][s], [
     [-6, 6, h, h + 9, -l, 6], ...both(2, 6, 0, h, -l, 4 - l), ...both(2, 6, 0, h, 2, 6), [-2, 2, h + 5, h + 16, -l - 4, -l],
     [-6, 6, h + 6, h + 17, 5, 15], [-3, 3, h + 7, h + 11, 15, 20], ...(s % 2 ? both(6, 9, h + 6, h + 15, 6, 11) : both(2, 6, h + 17, h + 21, 6, 10)),
   ]); },
@@ -74,10 +74,10 @@ export default {
     [-3, 3, 0, y, -3, 3], ...(s % 2 ? drum(6, 0, 4, 2) : []),
     ...[[10, 5], [8, 4], [5, 2]].flatMap(([r, neck], i) => [...drum(r, y + i * (h + 3), y + i * (h + 3) + h, i < 2 ? 3 : 2), [-neck, neck, y + i * (h + 3) + h, y + (i + 1) * (h + 3), -neck, neck]]),
   ]); },
-  // A crown with tall points at the sides and short ones at the corners, or the other way round in size 1.
-  crown: s => { const [a, b] = [[17, 12], [12, 17], [17, 12], [12, 17]][s]; return build([0.88, 1.04, 1.08, 1.26][s], [
-    ...drum(12, 0, 8), ...both(9, 12, 8, a, -3, 3), [-3, 3, 8, a, 9, 12], [-3, 3, 8, a, -12, -9], ...both(6, 9, 8, b, 6, 9), ...both(6, 9, 8, b, -9, -6),
-  ], drum(9, 0, 30)); },
+  // A crown with four thick points at the sides, or at the corners in size 1.
+  crown: s => { const a = [17, 19, 17, 19][s], r = s % 2 ? 4 : 0; return build([0.88, 0.95, 1.04, 1.1][s], [
+    ...drum(13, 0, 9), ...(r ? [...both(5, 10, 0, a, 5, 10), ...both(5, 10, 0, a, -10, -5)] : [...both(8, 13, 9, a, -4, 4), [-4, 4, 9, a, 8, 13], [-4, 4, 9, a, -13, -8]]),
+  ], drum(8, 0, 9)); },
   // A chair with a slatted back. Size 1 has arms.
   chair: s => build([1.06, 1.16, 1.3, 1.28][s], [
     [-8, 8, 8, 12, -8, 8], ...both(4, 8, 0, 8, -8, -4), ...both(4, 8, 0, 8, 4, 8), [-8, 8, 12, 28, -8, -4], ...(s % 2 ? [...both(5, 8, 12, 16, 4, 8), ...both(5, 8, 16, 19, -4, 8)] : []),
@@ -94,4 +94,7 @@ export default {
   sword: s => { const [w, h] = [[9, 29], [7, 34], [9, 29], [7, 34]][s]; return build([0.9, 1.08, 1.18, 1.28][s], [
     [-w, w, 0, 6, -8, 8], [-w - 3, 1, 0, 10, -4, 5], [-5, w, 6, 14, -7, 2], [-4, 4, 12, h, -2, 2], [-10, 10, h, h + 3, -2, 2], ...both(7, 10, h - 3, h, -2, 2), [-2, 2, h + 3, h + 9, -2, 2], [-4, 4, h + 9, h + 12, -2, 2],
   ]); },
+  // A heart, thick enough to stand up. Only level 210 has it, so it comes last.
+  heart: s => { const [b, d] = [[4, 10], [4, 13], [5, 12], [5, 16]][s], rows = ['...X...', '..XXX..', '.XXXXX.', 'XXXXXXX', 'XXXXXXX', '.XX.XX.'];
+    return solid(7 * b, 6 * b, d, (x, y) => rows[y / b | 0][x / b | 0] === 'X'); },
 };

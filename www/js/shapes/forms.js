@@ -32,7 +32,7 @@ export default {
   },
   // Six arms from the middle, each ending in a wide cap.
   jack: s => {
-    const [n, arm, cap, t] = [[22, 6, 10, 3], [25, 5, 11, 3], [28, 6, 12, 3], [29, 7, 13, 3]][s];
+    const [n, arm, cap, t] = [[26, 6, 8, 3], [27, 7, 9, 3], [30, 8, 10, 4], [32, 8, 12, 4]][s];
     const near = (v, w) => edge(v, n) >= (n - w) / 2;
     return solid(n, n, n, (...p) => [0, 1, 2].some(i => { const w = edge(p[i], n) < t ? cap : arm; return near(p[(i + 1) % 3], w) && near(p[(i + 2) % 3], w); }));
   },
@@ -43,7 +43,7 @@ export default {
   },
   // Chain links, each passing through the next and resting on it.
   links: s => {
-    const [w, n, t, many] = [[20, 20, 4, 2], [24, 18, 4, 2], [24, 24, 5, 2], [20, 24, 4, 3]][s], m = (n - t) / 2;
+    const [w, n, t, many] = [[20, 20, 4, 2], [24, 18, 4, 2], [22, 26, 6, 2], [20, 24, 4, 3]][s], m = (n - t) / 2;
     return boxes(Array.from({ length: many }, (_, i) => [[0, 0, w, t], [0, n - t, w, t], [0, 0, t, n], [w - t, 0, t, n]]
       .map(([a, b, l, h]) => (i % 2 ? [a + i * (w - 2 * t), m, b, l, t, h] : [a, b, m, l, h, t].map((v, j) => (j ? v : v + i * (w - 2 * t)))))).flat());
   },
@@ -89,10 +89,10 @@ export default {
     });
     return boxes([[l, l, l, c, c, c], ...[0, 1, 2].flatMap(blade)]);
   },
-  // A real knot tied in a square bar: all uprights pass in front.
-  knot: s => {
-    const [t, g, f] = [[3, 6, 6], [3, 6, 10], [3, 8, 8], [3, 9, 10]][s];
-    return tube(t, [0, 2, 4, 1, 3, 0].flatMap((c, i) => { const r = (c + 2) % 5; return [[c, c, 0], [c, c, 1], ...(i < 5 ? [[c, r, 1], [c, r, 0]] : [])].map(([x, y, z]) => [x * g, y * g, z * f]); }));
+  // A present: a box, a lid and a fat bow. It sits here because everyday levels take the shapes in order.
+  present: s => {
+    const [w, h, lid, b] = [[16, 11, 5, 7], [16, 17, 5, 7], [20, 14, 5, 8], [22, 15, 5, 9]][s], o = 3, m = w + 2 * o, y = h + lid, d = (m - 6) / 2;
+    return boxes([[o, 0, o, w, h, w], [0, h, 0, m, lid, m], [m / 2 - b - 2, y, d, b, b, 6], [m / 2 + 2, y, d, b, b, 6], [m / 2 - 2, y, d, 4, 4, 6]]);
   },
   // An H from the front and an E (or an S) from the side.
   glyph: s => {
