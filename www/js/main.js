@@ -247,7 +247,7 @@ function showLevels() {
   if (over) return;
   const grid = document.createElement('div');
   grid.className = 'levels';
-  const all = save.open, count = all ? 200 : Math.ceil((save.best + 5) / 5) * 5;
+  const all = save.open, count = all ? 300 : Math.ceil((save.best + 5) / 5) * 5;
   for (let n = 1; n <= count; n++) {
     const b = document.createElement('button');
     b.textContent = n;
@@ -401,8 +401,8 @@ function boot() {
   }
   // Saved before finished levels were listed: every level before the furthest one was cleared to get there.
   if (old && !old.done) save.done = Array.from({ length: save.best - 1 }, (_, i) => i + 1);
-  // Saved when only one half-played level was kept. Boards 1 to 200 have not changed since version 5.
-  if (old?.run?.v === 5 && old.run.level <= 200 && old.run.log.length && !save.runs[old.run.level]) {
+  // Saved when only one half-played level was kept. Boards 1 to 199 have not changed since version 5.
+  if (old?.run?.v === 5 && old.run.level < 200 && old.run.log.length && !save.runs[old.run.level]) {
     const { level, log, extra } = old.run;
     save.runs[level] = { mark: boardMark(levelFor(level)), log, extra };
   }

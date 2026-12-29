@@ -8,8 +8,9 @@ Run `npm run sync` after any change in `www/`. To install on your own phone, cha
 
 - `www/js/engine.js` the rules
 - `www/js/levels.js` level sizes, shapes and the level maker. Every level grows from one number, so levels never run out. No arrow is shorter than 5 squares (`SHORTEST`)
+- `www/js/shapes/` the big solids of levels 200 to 300: things, buildings and abstract forms. `big.js` says which level gets which
 - `www/js/tangle.js` makes a level hard: few arrows free at once, long chains. Never leaves one that can't be cleared
-- `www/js/ready.js` levels 1 to 200, made ahead of time because hard ones take a while. `www/js/pack.js` reads them
+- `www/js/ready.js` levels 1 to 300, made ahead of time because hard ones take a while. `www/js/pack.js` reads them
 - `www/js/ribbon.js` the shape of an arrow
 - `www/js/view.js` drawing, motion and the camera
 - `www/js/main.js` touch, coins, helpers, saving, menus
@@ -18,10 +19,11 @@ Run `npm run sync` after any change in `www/`. To install on your own phone, cha
 
 ## Tests
 
-- `npm test` checks that levels 1 to 200 can all be cleared
+- `npm test` checks that levels 1 to 300 can all be cleared
 - `node test/play.test.js` plays the game in Chrome with real touches (set `CHROME` to your Chrome)
+- `node test/shapes.js` checks the big solids (part of `npm test`). Add `--draw out.png` for a picture of them
 - `node test/difficulty.js` prints how hard levels are
-- `node test/make-levels.js` remakes levels 1 to 200 after a change to the level maker (several minutes). Half-played levels whose board changed start over by themselves, the rest carry on
+- `node test/make-levels.js` remakes levels 1 to 300 after a change to the level maker (several minutes). Half-played levels whose board changed start over by themselves, the rest carry on
 - `node test/make-icon.js` redraws the app icon
 
 ## Settings worth knowing

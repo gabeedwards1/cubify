@@ -277,18 +277,19 @@ export class View {
       const y = 1 - (i + 0.5) / 80, turn = i * 2.39996;
       sides.push(new THREE.Vector3(Math.cos(turn) * Math.sqrt(1 - y * y), y, Math.sin(turn) * Math.sqrt(1 - y * y)));
     }
-    const ray = new THREE.Raycaster();
-    this.scene.updateMatrixWorld();
+    // Looks along a line for blocks in the way. Much quicker than asking three.js on big shapes.
+    const key = (x, y, z) => (x * 128 + y) * 128 + z, solid = new Set(this.game.level.board.blocks.map(b => key(...b)));
+    const covered = (from, way) => {
+      for (let t = 0.1; t < this.radius * 2; t += 0.1)
+        if (solid.has(key(Math.round(from.x + way.x * t), Math.round(from.y + way.y * t), Math.round(from.z + way.z * t)))) return true;
+      return false;
+    };
     const seen = side => a.links.reduce((sum, l, i) => {
       const { p, n } = cells[l.cell], N = v3(n), spot = new THREE.Vector3(...p).addScaledVector(N, 0.52);
       const toEye = side.clone().multiplyScalar(this.camera.position.z).sub(spot).sub(this.root.position).normalize();
       const tilt = N.dot(toEye);
       if (tilt < 0.12) return sum;
-      ray.set(this.root.localToWorld(spot), toEye.transformDirection(this.root.matrixWorld));
-      this.body.material.side = THREE.DoubleSide;
-      const hidden = ray.intersectObject(this.body).length > 0;
-      this.body.material.side = THREE.FrontSide;
-      return sum + (hidden ? 0 : tilt * (i === a.links.length - 1 ? 3 : 1));
+      return sum + (covered(spot, toEye) ? 0 : tilt * (i === a.links.length - 1 ? 3 : 1));
     }, 0);
     const scores = sides.map((side, i) => seen(side) * (i ? 1 : 1.15));
     mid.copy(sides[scores.indexOf(Math.max(...scores))]);

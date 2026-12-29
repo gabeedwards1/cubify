@@ -231,9 +231,10 @@ try {
   await q.locator('#wand').click(); await q.waitForTimeout(250); await snap(q, '7-wand'); await q.waitForTimeout(1200);
   assert.equal(await left(q), before - 6);
 
-  for (const [i, extra] of [[14], [34], [25], [90], [22], [13, { viewport: { width: 320, height: 568 } }]]) {
+  for (const [i, extra] of [[14], [34], [204], [210], [25], [90], [22], [13, { viewport: { width: 320, height: 568 } }]]) {
     const r = await open({ level: i, best: 95, coins: 100 }, extra);
     await snap(r, `level${i}`);
+    if (i > 200) await clearSome(r, 12); // big solids: every free arrow can be turned to and tapped
     if (i === 90) {
       // Big boards: a move must stay quick to compute.
       await clearSome(r, 8);

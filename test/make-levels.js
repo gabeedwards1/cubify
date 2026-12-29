@@ -1,4 +1,4 @@
-// Makes levels 1 to 200 ahead of time and writes them to www/js/ready.js. Takes several
+// Makes levels 1 to 300 ahead of time and writes them to www/js/ready.js. Takes several
 // minutes. Work is shared between CPU cores. `node test/make-levels.js 20 35` remakes only those.
 import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -8,7 +8,7 @@ import { plan, grow } from '../www/js/levels.js';
 import { pack } from '../www/js/pack.js';
 import { READY } from '../www/js/ready.js';
 
-const LEVELS = 200, EFFORT = [200000, 500000, 700000];
+const LEVELS = 300, EFFORT = [200000, 500000, 700000];
 if (isMainThread) {
   const made = [...READY], only = process.argv.slice(2).map(Number);
   // Super hard ones take longest, so they go first.

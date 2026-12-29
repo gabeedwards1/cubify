@@ -1,12 +1,13 @@
 // Original levels, each grown from one number (its seed). Arrows are laid down in reverse:
 // each new one must be able to leave past everything already there, so the board can
 // always be cleared. tangle.js then makes it hard without losing that. Making a big board
-// really hard takes a while, so the first 200 are made ahead of time (test/make-levels.js)
+// really hard takes a while, so the first 300 are made ahead of time (test/make-levels.js)
 // and kept in ready.js. Later ones are made on the spot.
 import { makeBoard, lookAhead, reversed, rng, opposite } from './engine.js';
 import { tangle } from './tangle.js';
 import { unpack } from './pack.js';
 import { READY } from './ready.js';
+import { BIG, FIRST, LAST, big } from './shapes/big.js';
 
 const box = (w, h, d, keep = () => true) => {
   const out = [];
@@ -38,8 +39,14 @@ export function plan(n) {
   if (n > climb.length && grade) size = grade === 2 ? 22 : 20;
   let shape = 'cube';
   if (n > 15 && !superHard && n % 3 === 1) shape = LATER_SHAPES[Math.floor(n / 3) % LATER_SHAPES.length];
+  // From 200 to 300 every level is a big solid of its own kind.
+  let step;
+  if (n >= FIRST && n <= LAST) {
+    ({ shape, step } = big(n));
+    size = [22, 24, 26, 28][step];
+  }
   return {
-    n, size, shape, grade,
+    n, size, shape, step, grade,
     stars: n < 10 ? 5 : n < 50 ? 4 : 3,
     count: n === 1 ? 6 : n === 2 ? 14 : Infinity,
     long: n <= 2 ? 7 : n <= 5 ? 9 : grade === 2 ? 10 : Math.min(17, 8 + n),
@@ -65,7 +72,7 @@ export function plan(n) {
 // The bare board with its special cells and edges, and no arrows yet.
 function lay(p, rand) {
   const pick = a => a[Math.floor(rand() * a.length)];
-  const board = makeBoard(SHAPES[p.shape](p.size));
+  const board = makeBoard(p.step === undefined ? SHAPES[p.shape](p.size) : BIG[p.shape](p.step));
   const level = { board, plan: p, slides: new Set(), dots: new Set(), turns: new Map(), arrows: [] };
   const longRuns = board.runs.map((_, i) => i).filter(i => board.runs[i].length > 1);
   while (level.slides.size < p.slides) level.slides.add(pick(longRuns));

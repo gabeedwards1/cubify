@@ -18,7 +18,7 @@ if (part === 0) for (const n of [1, 16, 19, 22, 25, 28, 31]) {
 const rand = rng(7);
 let slowest = 0;
 // The last few are past the ready-made ones and get built on the spot.
-for (let n = 1 + part; n <= 206; n += parts) {
+for (let n = 1 + part; n <= 306; n += parts) {
   const t = performance.now(), level = levelFor(n);
   slowest = Math.max(slowest, performance.now() - t);
   const shortest = Math.min(...level.arrows.map(a => a.links.length));
@@ -42,7 +42,7 @@ for (let n = 1 + part; n <= 206; n += parts) {
   assert.equal(g.mistakes, 0);
   const m = measure(level), p = plan(n);
   // Hard and super hard boards let only a couple of arrows go at a time.
-  if (n >= 15 && n <= 200 && p.grade) assert(m.total / m.rounds < 2.5, `level ${n}: chain of only ${m.rounds} for ${m.total} arrows`);
+  if (n >= 15 && n <= 300 && p.grade) assert(m.total / m.rounds < 2.5, `level ${n}: chain of only ${m.rounds} for ${m.total} arrows`);
   if (n >= 8) assert(m.start / m.total < 0.08, `level ${n}: too easy, ${m.start} of ${m.total} free`);
   // Random legal play either clears the board or is reported as stuck.
   const r = new Game(level);
