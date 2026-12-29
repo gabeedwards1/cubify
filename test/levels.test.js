@@ -17,9 +17,12 @@ if (part === 0) for (const n of [1, 16, 19, 22, 25, 28, 31]) {
 
 const rand = rng(7);
 let slowest = 0;
-for (let n = 1 + part; n <= 200; n += parts) {
+// The last few are past the ready-made ones and get built on the spot.
+for (let n = 1 + part; n <= 206; n += parts) {
   const t = performance.now(), level = levelFor(n);
   slowest = Math.max(slowest, performance.now() - t);
+  const shortest = Math.min(...level.arrows.map(a => a.links.length));
+  assert(shortest >= 5, `level ${n}: an arrow is only ${shortest} long`);
   const cells = level.arrows.flatMap(a => a.links.map(l => l.cell));
   assert.equal(new Set(cells).size, cells.length, `level ${n}: arrows overlap`);
   for (const a of level.arrows) for (const links of [a.links, reversed(a.links)])
@@ -37,8 +40,10 @@ for (let n = 1 + part; n <= 200; n += parts) {
     g.tap(id);
   }
   assert.equal(g.mistakes, 0);
-  const m = measure(level);
-  if (n >= 8) assert(m.start / m.total < 0.13, `level ${n}: too easy, ${m.start} of ${m.total} free`);
+  const m = measure(level), p = plan(n);
+  // Hard and super hard boards let only a couple of arrows go at a time.
+  if (n >= 15 && n <= 200 && p.grade) assert(m.total / m.rounds < 2.5, `level ${n}: chain of only ${m.rounds} for ${m.total} arrows`);
+  if (n >= 8) assert(m.start / m.total < 0.08, `level ${n}: too easy, ${m.start} of ${m.total} free`);
   // Random legal play either clears the board or is reported as stuck.
   const r = new Game(level);
   let hintFailed = false;
@@ -52,7 +57,6 @@ for (let n = 1 + part; n <= 200; n += parts) {
   for (const [id, tail] of r.log) again.tap(id, !!tail);
   assert.equal(again.left, r.left);
   if (n <= 32 || n % 20 === 0) {
-    const p = plan(n);
     console.log(String(n).padStart(3), p.shape.padEnd(7), 'size', p.size, 'arrows', String(level.arrows.length).padStart(3),
       'open', String(open).padStart(2), 'longest chain', m.rounds, 'fill', level.fill.toFixed(2), 'grade', p.grade, r.left ? 'random play got stuck' : '');
   }

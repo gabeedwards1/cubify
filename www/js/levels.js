@@ -1,9 +1,12 @@
 // Original levels, each grown from one number (its seed). Arrows are laid down in reverse:
 // each new one must be able to leave past everything already there, so the board can
-// always be cleared. tangle.js then makes it hard without losing that.
+// always be cleared. tangle.js then makes it hard without losing that. Making a big board
+// really hard takes a while, so the first 200 are made ahead of time (test/make-levels.js)
+// and kept in ready.js. Later ones are made on the spot.
 import { makeBoard, lookAhead, reversed, rng, opposite } from './engine.js';
 import { tangle } from './tangle.js';
-import { SEEDS } from './seeds.js';
+import { unpack } from './pack.js';
+import { READY } from './ready.js';
 
 const box = (w, h, d, keep = () => true) => {
   const out = [];
@@ -21,42 +24,47 @@ const SHAPES = {
     return box(3 * k, 3 * k, 3 * k, (x, y, z) => mid(x) + mid(y) + mid(z) >= 2); },
   arch: n => { const k = Math.ceil(n / 3); return box(3 * k, n, n - 2, (x, y) => !(x >= k && x < 2 * k && y < n - k)); },
 };
+// No arrow is shorter than this many cells, in any level.
+export const SHORTEST = 5;
 const LATER_SHAPES = ['cube', 'slab', 'stairs', 'cube', 'corner', 'tower', 'cube', 'cross', 'arch'];
 
-// What each level asks for. `open` is the share of arrows that are free at the start.
+// What each level asks for.
 export function plan(n) {
   const superHard = n % 10 === 0, hard = !superHard && n % 5 === 0;
   const grade = superHard ? 2 : hard ? 1 : 0;
-  // Sizes climb quickly to a cube 14 cells wide with about 100 arrows, then vary. Super hard boards are the biggest.
-  const climb = [4, 5, 6, 7, 9, 8, 9, 10, 10, 13, 11, 12, 12, 14, 14];
-  let size = n <= climb.length ? climb[n - 1] : 11 + ((n * 3) % 4);
-  if (n > climb.length && grade) size = grade === 2 ? 17 : 15;
+  // Sizes climb quickly to a cube 18 cells wide with about 170 arrows, then vary. Super hard boards are the biggest.
+  const climb = [5, 6, 8, 9, 12, 11, 12, 13, 14, 17, 15, 16, 16, 18, 19];
+  let size = n <= climb.length ? climb[n - 1] : 15 + ((n * 3) % 4);
+  if (n > climb.length && grade) size = grade === 2 ? 22 : 20;
   let shape = 'cube';
   if (n > 15 && !superHard && n % 3 === 1) shape = LATER_SHAPES[Math.floor(n / 3) % LATER_SHAPES.length];
   return {
     n, size, shape, grade,
     stars: n < 10 ? 5 : n < 50 ? 4 : 3,
     count: n === 1 ? 6 : n === 2 ? 14 : Infinity,
-    long: n <= 2 ? 5 : n <= 5 ? 9 : grade === 2 ? 10 : Math.min(17, 8 + n),
+    long: n <= 2 ? 7 : n <= 5 ? 9 : grade === 2 ? 10 : Math.min(17, 8 + n),
     wrap: n >= 3,
     both: n < 16 ? 0 : n === 16 ? 0.25 : 0.08,
-    slides: n === 22 ? 3 : n > 22 && n % 4 !== 2 ? 2 + grade : 0,
+    slides: n === 22 ? 3 : n > 22 && (grade || n % 4 !== 2) ? [2, 4, 6][grade] : 0,
     dots: n === 28 ? 8 : n > 28 && n % 3 !== 0 ? 5 + grade * 2 : 0,
     turns: n === 34 ? 8 : n > 34 && n % 2 === 0 ? 6 + grade * 2 : 0,
     // What a hard board looks like: how many arrows may be free at the start, how many on
     // average while clearing it, how many arrows in all and the longest one.
     goal: cells => ({
-      free: n <= 4 ? 6 : n <= 7 ? 5 : grade || n >= 20 ? 3 : 4,
-      width: n <= 4 ? 5 : n <= 7 ? 4 : grade || n >= 20 ? 2.5 : 3,
-      count: Math.round(cells / (n <= 4 ? 7 : grade === 2 ? 7 : grade ? 9 : 11)),
-      longest: n <= 4 ? 12 : 30,
+      free: n <= 4 ? 5 : n <= 7 ? 4 : [3, 2, 1][grade],
+      width: n <= 4 ? 4 : n <= 7 ? 3 : [2.4, 1.7, 1.3][grade],
+      weight: [1, 3, 6][grade],
+      count: Math.round(cells / (n <= 4 ? 8 : grade === 2 ? 9 : grade ? 10 : 11)),
+      shortest: SHORTEST,
+      longest: n <= 4 ? 14 : 34,
     }),
-    effort: size > 14 ? 26000 : 16000,
+    effort: 60000,
   };
 }
 
-export function grow(p, seed) {
-  const rand = rng(seed), pick = a => a[Math.floor(rand() * a.length)];
+// The bare board with its special cells and edges, and no arrows yet.
+function lay(p, rand) {
+  const pick = a => a[Math.floor(rand() * a.length)];
   const board = makeBoard(SHAPES[p.shape](p.size));
   const level = { board, plan: p, slides: new Set(), dots: new Set(), turns: new Map(), arrows: [] };
   const longRuns = board.runs.map((_, i) => i).filter(i => board.runs[i].length > 1);
@@ -68,7 +76,12 @@ export function grow(p, seed) {
     const c = mark(), axis = board.cells[c].n >> 1;
     level.turns.set(c, pick([0, 1, 2, 3, 4, 5].filter(d => d >> 1 !== axis)));
   }
-  const taken = new Map();
+  return { level, free };
+}
+
+export function grow(p, seed) {
+  const rand = rng(seed), pick = a => a[Math.floor(rand() * a.length)];
+  const { level, free } = lay(p, rand), { board } = level, taken = new Map();
 
   const tryArrow = () => {
     const cell = pick([...free]), axis = board.cells[cell].n >> 1;
@@ -77,7 +90,7 @@ export function grow(p, seed) {
     if (ahead.end !== 'exit') return null;
     const avoid = new Set(ahead.path.map(l => l.cell));
     const links = [{ cell, from: to, to }];
-    const want = 2 + Math.floor(rand() * (p.long - 1));
+    const want = SHORTEST + Math.floor(rand() * Math.max(1, p.long - SHORTEST + 1));
     // Walk backwards from the head, hugging what is already there to pack tightly.
     while (links.length < want) {
       const first = links[0];
@@ -97,7 +110,8 @@ export function grow(p, seed) {
       first.from = opposite(d);
       links.unshift({ cell: s.cell, from: opposite(s.dir), to: opposite(s.dir) });
     }
-    return links.length > 1 ? { links, both: false, ahead: ahead.path } : null;
+    const least = p.count === Infinity ? 2 : SHORTEST;
+    return links.length >= least ? { links, both: false, ahead: ahead.path } : null;
   };
 
   for (let miss = 0; miss < 40 + p.size * p.size * 0.6 && level.arrows.length < p.count && free.size;) {
@@ -125,11 +139,19 @@ export function grow(p, seed) {
   return p.count === Infinity ? tangle(level, p.goal(board.cells.length), rand, p.effort) : level;
 }
 
-const ready = new Map();
+function build(n) {
+  const p = plan(n), made = READY[n - 1];
+  if (!made) return grow(p, n * 1000);
+  const [seed, text] = made, { level } = lay(p, rng(seed)), { board } = level;
+  level.arrows = unpack(text, board);
+  level.fill = (level.arrows.reduce((sum, a) => sum + a.links.length, 0) + p.dots + p.turns) / board.cells.length;
+  return level;
+}
+const recent = new Map();
 export function levelFor(n) {
-  if (!ready.has(n)) {
-    if (ready.size > 3) ready.clear();
-    ready.set(n, grow(plan(n), SEEDS[n - 1] ?? n * 1000));
+  if (!recent.has(n)) {
+    if (recent.size > 3) recent.clear();
+    recent.set(n, build(n));
   }
-  return ready.get(n);
+  return recent.get(n);
 }

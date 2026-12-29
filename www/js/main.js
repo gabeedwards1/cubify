@@ -40,7 +40,7 @@ function read() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
 function store() {
-  save.run = game && !over ? { v: 4, level, log: game.log, extra: game.extra } : null;
+  save.run = game && !over ? { v: 5, level, log: game.log, extra: game.extra } : null;
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode: progress lasts for this visit */ }
 }
 
@@ -54,7 +54,7 @@ function start(n, run) {
   arm(false);
   game = new Game(levelFor(n));
   game.extra = 0;
-  if (run?.v === 4 && run.level === n) {
+  if (run?.v === 5 && run.level === n) {
     game.replay(run.log);
     game.extra = run.extra | 0;
     if (!game.left || game.mistakes >= allowed()) return start(n);

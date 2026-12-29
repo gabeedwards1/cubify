@@ -36,45 +36,60 @@ export function tangle(level, goal, rand, turns) {
     if (a.both) out.push(wayOff(tail.cell, opposite(tail.from)));
     return out;
   };
+  for (const a of arrows) a.ways = ways(a);
 
   // Clears the board in rounds, everything free at once. Few per round means hard.
+  // It runs many thousands of times, so it works in flat arrays that are kept between runs.
+  let room = 0, waits, gone, firstOf, queue;
+  let nextOf = new Int32Array(1 << 15), target = new Int32Array(1 << 15);
   const judge = () => {
-    const n = arrows.length, waits = [], unlocks = Array.from({ length: n }, () => []);
-    let round = [], alive = 0;
-    const gone = new Uint8Array(n);
+    const n = arrows.length;
+    if (n > room) {
+      room = n * 2;
+      waits = new Int32Array(room * 2); gone = new Uint8Array(room);
+      firstOf = new Int32Array(room); queue = new Int32Array(room);
+    }
+    firstOf.fill(-1, 0, n);
+    gone.fill(0, 0, n);
+    let links = 0, alive = 0, end = 0, short = 0;
     for (let i = 0; i < n; i++) {
-      if (!arrows[i]) continue;
+      const a = arrows[i];
+      if (!a) continue;
       alive++;
-      const counts = ways(arrows[i]).map((cells, w) => {
-        if (!cells) return Infinity;
+      if (a.links.length < goal.shortest) short += goal.shortest - a.links.length;
+      waits[i * 2 + 1] = -1;
+      for (let w = 0; w < a.ways.length; w++) {
+        const cells = a.ways[w];
+        if (!cells) { waits[i * 2 + w] = -1; continue; }
         let k = 0, last = -1;
-        for (const c of cells) {
-          const o = owner[c];
-          if (o === i) return Infinity;
+        for (let c = 0; c < cells.length; c++) {
+          const o = owner[cells[c]];
+          if (o === i) { k = -1; break; }
           if (o < 0 || o === last) continue;
           last = o; k++;
-          unlocks[o].push(i, w);
+          if (links === target.length) {
+            const bigger = x => { const y = new Int32Array(x.length * 2); y.set(x); return y; };
+            nextOf = bigger(nextOf); target = bigger(target);
+          }
+          target[links] = i * 2 + w; nextOf[links] = firstOf[o]; firstOf[o] = links++;
         }
-        return k;
-      });
-      waits[i] = counts;
-      if (counts.includes(0)) { round.push(i); gone[i] = 1; }
-    }
-    const start = round.length;
-    let rounds = 0, left = alive;
-    while (round.length) {
-      rounds++;
-      left -= round.length;
-      const next = [];
-      for (const i of round) for (let k = 0; k < unlocks[i].length; k += 2) {
-        const j = unlocks[i][k];
-        if (--waits[j][unlocks[i][k + 1]] === 0 && !gone[j]) { gone[j] = 1; next.push(j); }
+        waits[i * 2 + w] = k;
+        if (k === 0 && !gone[i]) { gone[i] = 1; queue[end++] = i; }
       }
-      round = next;
     }
-    if (left) return Infinity;
-    return Math.max(0, start - goal.free) + 0.8 * Math.max(0, alive / rounds - goal.width)
-      + 0.3 * empty + 0.25 * Math.abs(alive - goal.count);
+    const start = end;
+    let rounds = 0, at = 0;
+    while (at < end) {
+      rounds++;
+      for (const stop = end; at < stop; at++) for (let e = firstOf[queue[at]]; e >= 0; e = nextOf[e]) {
+        const t = target[e], i = t >> 1;
+        // Below zero means that way is closed for good.
+        if (waits[t] > 0 && --waits[t] === 0 && !gone[i]) { gone[i] = 1; queue[end++] = i; }
+      }
+    }
+    if (end < alive) return Infinity;
+    return Math.max(0, start - goal.free) + 0.8 * goal.weight * Math.max(0, alive / rounds - goal.width)
+      + 0.3 * empty + 0.25 * Math.abs(alive - goal.count) + 0.6 * short;
   };
 
   // ---------- changes ----------
@@ -83,6 +98,7 @@ export function tangle(level, goal, rand, turns) {
     undo.push([i, arrows[i]]);
     if (arrows[i]) for (const l of arrows[i].links) if (owner[l.cell] === i) { owner[l.cell] = -1; empty++; }
     arrows[i] = links && { links, both };
+    if (links) arrows[i].ways = ways(arrows[i]);
     if (links) for (const l of links) { if (owner[l.cell] < 0) empty--; owner[l.cell] = i; }
   };
   const restore = () => {
@@ -100,8 +116,9 @@ export function tangle(level, goal, rand, turns) {
     const i = pickArrow(), a = arrows[i], kind = rand();
     if (kind < 0.3) { if (a.both) return false; set(i, reversed(a.links)); return true; }
     if (kind < 0.36) {
-      if (a.links.length < 5) return false;
-      const k = 2 + Math.floor(rand() * (a.links.length - 3)), { links } = a;
+      const spare = a.links.length - 2 * goal.shortest;
+      if (spare < 0) return false;
+      const k = goal.shortest + Math.floor(rand() * (spare + 1)), { links } = a;
       set(i, straightHead(links.slice(0, k)), false);
       set(arrows.length, straightTail(links.slice(k)), false);
       return true;
@@ -151,7 +168,9 @@ export function tangle(level, goal, rand, turns) {
     if (then <= now || rand() < Math.exp((now - then) / heat)) now = then;
     else restore();
   }
-  level.arrows = arrows.filter(Boolean);
+  // Whatever is still too short goes. Taking an arrow away never blocks another.
+  level.arrows = arrows.filter(a => a && a.links.length >= goal.shortest).map(({ links, both }) => ({ links, both }));
+  for (const a of arrows) if (a && a.links.length < goal.shortest) empty += a.links.length;
   level.fill = 1 - empty / size;
   level.score = now;
   return level;
