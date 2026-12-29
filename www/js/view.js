@@ -56,11 +56,12 @@ export class View {
     this.camera.aspect = w / h;
     this.frame();
   }
-  // Close enough to fill the width of the screen. Only a far corner can poke past it at some angles.
+  // Cubes come a little closer to fill the width. Other shapes reach out further, so they get their full room.
   frame() {
     const r = this.radius ?? 4, half = (this.camera.fov / 2) * Math.PI / 180;
+    const close = this.game?.level.plan.shape === 'cube' ? 0.92 : 1;
     const fit = Math.min(half, Math.atan(Math.tan(half) * this.camera.aspect));
-    this.camera.position.set(0, 0, 0.92 * r / Math.sin(fit) / this.zoom);
+    this.camera.position.set(0, 0, close * r / Math.sin(fit) / this.zoom);
     const z = this.camera.position.z;
     this.near.value = z + r * 0.05;
     this.far.value = z + r * 1.05;
