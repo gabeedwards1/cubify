@@ -95,6 +95,17 @@ export function lookAhead(level, taken, links, throughDots = false) {
 
 // ---------- a game in progress ----------
 
+// A short number that is the same only for the same board with the same arrows.
+export function boardMark({ board, arrows, slides, dots, turns }) {
+  let h = 7;
+  const add = v => { h = (Math.imul(h, 31) + v + 1) | 0; };
+  add(board.cells.length);
+  for (const a of arrows) { add(a.both ? 1 : 0); for (const l of a.links) { add(l.cell); add(l.to); } }
+  for (const set of [slides, dots]) { add(-7); for (const v of set) add(v); }
+  for (const [cell, dir] of turns) { add(cell); add(dir); }
+  return h;
+}
+
 export class Game {
   constructor(level) {
     this.level = level;

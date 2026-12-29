@@ -1,4 +1,4 @@
-import { Game } from './engine.js';
+import { Game, boardMark } from './engine.js';
 import { levelFor, plan } from './levels.js';
 import { View } from './view.js';
 import { sounds, setSound, wake, buzz } from './sound.js';
@@ -24,7 +24,7 @@ const TIPS = {
   34: ['Blue discs turn an arrow', 'It carries on the way the white mark points.'],
 };
 
-const fresh = () => ({ level: 1, best: 1, coins: MAX_COINS, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, endless: true, open: false, done: [], run: null });
+const fresh = () => ({ level: 1, best: 1, coins: MAX_COINS, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, endless: true, open: false, done: [], runs: {} });
 function pay(price) {
   save.coins -= price;
   if (save.coins < LOW_COINS) save.coins = MAX_COINS;
@@ -39,12 +39,18 @@ let save = fresh(), game, view, level = 1, combo = 0, lastTap = 0, over = false,
 function read() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
+// Every half-played level is kept, not only the last one: its moves and how the cube was held.
+// The mark says which board the moves belong to, so they are never replayed on a different one.
 function store() {
-  save.run = game && !over ? { v: 5, level, log: game.log, extra: game.extra } : null;
+  if (game && !over && game.log.length) save.runs[level] = { mark: boardMark(game.level), log: game.log, extra: game.extra, pose: view.pose() };
+  else if (game) delete save.runs[level];
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode: progress lasts for this visit */ }
 }
 
-function start(n, run) {
+// Carries on where the level was left, unless it is to start again.
+function start(n, again = false) {
+  if (game) store(); // the level being left
+  const run = again ? null : save.runs[n];
   level = n;
   save.level = n;
   if (!save.open) save.best = Math.max(save.best, n);
@@ -54,12 +60,15 @@ function start(n, run) {
   arm(false);
   game = new Game(levelFor(n));
   game.extra = 0;
-  if (run?.v === 5 && run.level === n) {
+  let pose = null;
+  if (run?.mark === boardMark(game.level)) {
     game.replay(run.log);
     game.extra = run.extra | 0;
-    if (!game.left || game.mistakes >= allowed()) return start(n);
+    pose = run.pose;
+    if (!save.endless) spare();
+    if (!game.left || game.stuck()) return start(n, true);
   }
-  view.load(game);
+  view.load(game, pose);
   const p = game.level.plan, tip = TIPS[n];
   $('title').textContent = `Level ${n}`;
   $('grade').textContent = GRADES[p.grade];
@@ -71,6 +80,8 @@ function start(n, run) {
   hud();
   store();
 }
+// Turning the limit on with every star already spent still leaves one to play with.
+function spare() { game.extra = Math.max(game.extra, game.mistakes - game.level.plan.stars + 1); }
 const allowed = () => (save.endless ? Infinity : game.level.plan.stars + game.extra);
 
 function hud() {
@@ -200,7 +211,7 @@ function won() {
     setTimeout(() => levelFor(level + 1), 350); // have it ready before it is asked for
   }); }, 450);
 }
-function fail() { save.streak = 0; start(level); }
+function fail() { save.streak = 0; start(level, true); }
 function showLost() {
   store();
   sheet('Out of stars', 'Start this level again, or buy one more star and carry on from here.', [
@@ -282,8 +293,7 @@ function showSettings() {
     box.checked = save[key];
     box.onchange = () => {
       save[key] = box.checked;
-      // Turning the limit on with every star already spent still leaves one to play with.
-      if (key === 'endless') game.extra = Math.max(game.extra, game.mistakes - game.level.plan.stars + 1);
+      if (key === 'endless') spare();
       settings();
       hud();
       store();
@@ -292,7 +302,7 @@ function showSettings() {
   }
   sheet(`Level ${level}`, `${save.coins} coins`, [
     ['Keep playing', close, 'go'],
-    ['Restart level', () => (game.log.length ? fail() : start(level))],
+    ['Restart level', () => (game.log.length ? fail() : start(level, true))],
     ['Choose a level', showLevels],
   ], list);
 }
@@ -391,6 +401,12 @@ function boot() {
   }
   // Saved before finished levels were listed: every level before the furthest one was cleared to get there.
   if (old && !old.done) save.done = Array.from({ length: save.best - 1 }, (_, i) => i + 1);
+  // Saved when only one half-played level was kept. Boards 1 to 200 have not changed since version 5.
+  if (old?.run?.v === 5 && old.run.level <= 200 && old.run.log.length && !save.runs[old.run.level]) {
+    const { level, log, extra } = old.run;
+    save.runs[level] = { mark: boardMark(levelFor(level)), log, extra };
+  }
+  delete save.run;
   try { view = new View($('board')); } catch {
     $('tip').hidden = false;
     $('tip-head').textContent = 'This device can’t draw the cube';
@@ -401,7 +417,10 @@ function boot() {
   controls($('board'));
   for (const k of Object.keys(HELP)) $(k).onclick = () => use(k);
   $('settings').onclick = showSettings;
-  start(save.level, save.run);
+  start(save.level);
+  // Turning the cube is not a move, so also save when the game is put away.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });
+  addEventListener('pagehide', store);
   window.slipcube = { view, get game() { return game; } }; // for the play test
 }
 boot();

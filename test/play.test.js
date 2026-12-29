@@ -164,6 +164,51 @@ try {
   await q.waitForTimeout(700);
   await q.reload(); await q.waitForTimeout(900);
   assert.equal(await left(q), now);
+  // So does every other half-played level, with the cube turned and zoomed the way it was left.
+  const goTo = async n => {
+    await q.locator('#settings').click();
+    await q.locator('#sheet-buttons button', { hasText: 'Choose' }).click();
+    await q.locator('.levels button').nth(n - 1).click();
+    await q.waitForTimeout(1000);
+    assert.equal(await q.locator('#title').textContent(), `Level ${n}`);
+  };
+  const state = () => q.evaluate(() => {
+    const { game, view } = window.slipcube;
+    return { arrows: game.arrows.map(a => [a.gone, a.red, a.links.map(l => l.cell)]), mistakes: game.mistakes, pose: view.pose() };
+  });
+  const same = (a, b) => {
+    assert.deepEqual([b.arrows, b.mistakes, b.pose.zoom], [a.arrows, a.mistakes, a.pose.zoom]);
+    // toFixed rounding may shift the last digit after a second save
+    a.pose.turn.forEach((v, i) => assert(Math.abs(v - b.pose.turn[i]) < 0.001, 'cube came back turned differently'));
+  };
+  await q.mouse.move(100, 430); await q.mouse.down(); await q.mouse.move(230, 470, { steps: 6 });
+  await q.waitForTimeout(120); await q.mouse.up();
+  await q.mouse.move(200, 430); await q.mouse.wheel(0, -200); await q.waitForTimeout(200);
+  const twelve = await state();
+  assert(twelve.pose.zoom > 1);
+  await goTo(9);
+  await clearSome(q, 2); await q.waitForTimeout(700);
+  const nine = await state();
+  await goTo(12);
+  same(twelve, await state());
+  await q.reload(); await q.waitForTimeout(1300);
+  same(twelve, await state());
+  await goTo(9);
+  same(nine, await state());
+  // Restarting a level forgets its moves and leaves the other one alone.
+  await q.locator('#settings').click();
+  await q.locator('#sheet-buttons button', { hasText: 'Restart' }).click();
+  await q.waitForTimeout(1000);
+  assert(!(await state()).arrows.some(a => a[0]));
+  await goTo(12);
+  same(twelve, await state());
+  assert.deepEqual(Object.keys((await saved(q)).runs), ['12']);
+  // A save from before, with one half-played level, carries on. Moves from another board do not.
+  const log = (await saved(q)).runs[12].log;
+  const o = await open({ level: 12, best: 26, endless: true, run: { v: 5, level: 12, log, extra: 0 } });
+  assert.equal(await left(o), now);
+  const other = await open({ level: 12, best: 26, endless: true, runs: { 12: { mark: 1, log, extra: 0 } } });
+  assert.equal(await left(other), n);
   await q.locator('#hint').click();
   assert.equal((await saved(q)).hint, 2);
   await q.waitForTimeout(700);

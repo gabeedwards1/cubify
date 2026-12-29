@@ -21,7 +21,7 @@ Run `npm run sync` after any change in `www/`. To install on your own phone, cha
 - `npm test` checks that levels 1 to 200 can all be cleared
 - `node test/play.test.js` plays the game in Chrome with real touches (set `CHROME` to your Chrome)
 - `node test/difficulty.js` prints how hard levels are
-- `node test/make-levels.js` remakes levels 1 to 200 after a change to the level maker (several minutes). Also raise the `v` number in `store()` and `start()` in `main.js`, so half-played old boards start over
+- `node test/make-levels.js` remakes levels 1 to 200 after a change to the level maker (several minutes). Half-played levels whose board changed start over by themselves, the rest carry on
 - `node test/make-icon.js` redraws the app icon
 
 ## Settings worth knowing

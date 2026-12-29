@@ -68,7 +68,11 @@ export class View {
     this.dirty = true;
   }
 
-  load(game) {
+  // How the cube is held: its turn and zoom. While it spins in, the turn it will end on.
+  pose() {
+    return { turn: (this.settling ?? this.pivot.quaternion).toArray().map(v => +v.toFixed(4)), zoom: +this.zoom.toFixed(3) };
+  }
+  load(game, pose) {
     this.jobs.clear();
     this.pivot.clear();
     this.game = game;
@@ -83,8 +87,9 @@ export class View {
     this.root.position.copy(mid).negate();
     this.pivot.add(this.root);
     this.pivot.quaternion.setFromEuler(new THREE.Euler(0.3, -0.785, 0));
+    if (pose) this.pivot.quaternion.fromArray(pose.turn).normalize();
     this.pivot.scale.setScalar(1);
-    this.zoom = 1;
+    this.zoom = pose?.zoom ?? 1;
     this.spin.set(0, 0);
     this.buildBody(game.level);
     this.ghostInk = new THREE.MeshBasicMaterial({ color: COLORS.ghost, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
@@ -245,11 +250,12 @@ export class View {
   }
   appear() {
     const q = this.pivot.quaternion.clone(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    this.settling = q;
     this.animate(0.7, t => {
       const e = ease(t);
       this.pivot.scale.setScalar(0.6 + 0.4 * e);
       this.pivot.quaternion.copy(q).premultiply(turn.setFromAxisAngle(up, (1 - e) * -1.4));
-    });
+    }, () => { this.settling = null; });
   }
   leave(done) {
     const up = new THREE.Vector3(0.2, 1, 0).normalize();
