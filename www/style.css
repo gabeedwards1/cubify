@@ -50,6 +50,8 @@ button:disabled{opacity:.38;cursor:default}
 .levels button{height:50px;border-radius:14px;background:var(--quiet);font-weight:800}
 .levels [data-grade="1"]{background:#d8482b;color:#fff}
 .levels [data-grade="2"]{background:#7431c9;color:#fff}
+.levels .done{position:relative}
+.levels .done::after{content:"";position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:#1f8a47 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/14px no-repeat}
 .levels [aria-current]{outline:3px solid #ffc21a;outline-offset:1px}
 .jump{display:flex;gap:8px;padding:4px 4px 12px}
 .jump input{flex:1;height:48px;border:2px solid #c3cdf0;border-radius:14px;padding:0 14px;font:inherit;font-size:17px;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}

@@ -76,6 +76,11 @@ try {
   await snap(p, '2-won');
   await p.locator('#sheet-buttons button').click();
   assert.equal(await p.locator('#title').textContent(), 'Level 2');
+  // The cleared level gets a mark in the level list, the one being played does not, and a reload keeps it.
+  await p.reload(); await p.waitForTimeout(1300);
+  await p.locator('#settings').click();
+  await p.locator('#sheet-buttons button', { hasText: 'Choose' }).click();
+  assert.deepEqual(await p.locator('.levels .done').allTextContents(), ['1']);
 
   // Mistakes never end the level, coins from an old save are topped up, and every level can be opened.
   // With the limit switched on, stars count again.
@@ -165,6 +170,7 @@ try {
   await snap(q, '4-hint');
   await q.locator('#settings').click(); await q.waitForTimeout(400); await snap(q, '6-settings');
   await q.locator('#sheet-buttons button', { hasText: 'Choose' }).click(); await q.waitForTimeout(400); await snap(q, '5-levels');
+  assert.equal(await q.locator('.levels .done').count(), 25); // an older save: all levels before the furthest one
   await q.locator('#sheet-buttons button').click();
   // Eraser: arm it, tap an arrow, one fewer is left. Then it is used up and offers a new one.
   const before = await left(q);

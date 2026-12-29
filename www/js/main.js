@@ -24,7 +24,7 @@ const TIPS = {
   34: ['Blue discs turn an arrow', 'It carries on the way the white mark points.'],
 };
 
-const fresh = () => ({ level: 1, best: 1, coins: MAX_COINS, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, endless: true, open: false, run: null });
+const fresh = () => ({ level: 1, best: 1, coins: MAX_COINS, streak: 0, hint: 3, erase: 1, wand: 1, sound: true, haptics: true, ghost: true, endless: true, open: false, done: [], run: null });
 function pay(price) {
   save.coins -= price;
   if (save.coins < LOW_COINS) save.coins = MAX_COINS;
@@ -188,6 +188,7 @@ function won() {
   const prize = PRIZE[game.level.plan.grade];
   const earned = earn(prize);
   save.streak++;
+  if (!save.done.includes(level)) save.done.push(level);
   const gift = level % 5 ? null : ['hint', 'erase', 'wand'][(level / 5 - 1) % 3];
   if (gift) save[gift]++;
   save.level = level + 1;
@@ -241,6 +242,10 @@ function showLevels() {
     b.textContent = n;
     b.disabled = !all && n > save.best;
     b.dataset.grade = plan(n).grade;
+    if (save.done.includes(n)) {
+      b.classList.add('done');
+      b.setAttribute('aria-label', `${n}, completed`);
+    }
     if (n === level) b.setAttribute('aria-current', 'true');
     b.onclick = () => (n === level ? close() : start(n));
     grid.append(b);
@@ -384,6 +389,8 @@ function boot() {
     save.open = !!old.test;
     delete save.test;
   }
+  // Saved before finished levels were listed: every level before the furthest one was cleared to get there.
+  if (old && !old.done) save.done = Array.from({ length: save.best - 1 }, (_, i) => i + 1);
   try { view = new View($('board')); } catch {
     $('tip').hidden = false;
     $('tip-head').textContent = 'This device can’t draw the cube';
